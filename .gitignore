@@ -1,0 +1,6 @@
+*.class
+data/*.csv
+.DS_Store
+.vscode/
+.idea/
+*.iml
