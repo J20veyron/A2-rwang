@@ -11,10 +11,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Manages the entire collection of attractions in the theme park.
- * Provides O(1) lookup by numeric attraction ID via HashMap, distinct visitor counting
- * across all attractions via HashSet, and thread-safe concurrent execution of attractions
- * using a fixed-size ExecutorService thread pool and synchronized shared tallying.
+ * Manages all attractions in the theme park using HashMap (by numeric ID),
+ * HashSet (for distinct visitors across attractions), and a fixed thread pool
+ * with synchronized shared tallying for concurrent operations.
  */
 public class ThemePark {
 
@@ -22,41 +21,18 @@ public class ThemePark {
     private final Map<Integer, Attraction> attractions;
     private int concurrentVisitorsServed;
 
-    /**
-     * Constructs a ThemePark with the specified park name.
-     *
-     * @param parkName display name of the theme park
-     */
+    /** Constructs a ThemePark after validating the park name. */
     public ThemePark(String parkName) {
-        Objects.requireNonNull(parkName, "Park name cannot be null.");
-        String trimmed = parkName.trim();
-        if (trimmed.isEmpty()) {
-            throw new IllegalArgumentException("Park name cannot be blank.");
-        }
-        if (trimmed.contains(",") || trimmed.contains(";")) {
-            throw new IllegalArgumentException("Park name cannot contain ',' or ';': " + trimmed);
-        }
-        this.parkName = trimmed;
+        this.parkName = Attraction.validateCsvText(parkName, "Park name");
         this.attractions = new HashMap<Integer, Attraction>();
         this.concurrentVisitorsServed = 0;
     }
 
-    /** Returns the theme park name. */
-    public String getParkName() {
-        return parkName;
-    }
+    public String getParkName() { return parkName; }
 
-    /** Returns the number of registered attractions in the park. */
-    public int getAttractionCount() {
-        return attractions.size();
-    }
+    public int getAttractionCount() { return attractions.size(); }
 
-    /**
-     * Registers an attraction keyed by its unique numeric ID in the park's HashMap.
-     *
-     * @param attraction attraction to register
-     * @return true if registered successfully, false if null or duplicate ID
-     */
+    /** Registers an attraction keyed by unique ID in the park's HashMap. */
     public boolean registerAttraction(Attraction attraction) {
         if (attraction == null) {
             System.out.println("[ThemePark] Cannot register a null attraction.");
@@ -74,38 +50,22 @@ public class ThemePark {
         return true;
     }
 
-    /**
-     * Retrieves an attraction directly in a single step by its numeric ID using HashMap.get().
-     *
-     * @param attractionId numeric ID of the attraction
-     * @return matching Attraction, or null if not registered
-     */
+    /** Retrieves an attraction directly in a single step by numeric ID via HashMap.get(). */
     public Attraction getAttractionById(int attractionId) {
         Attraction found = attractions.get(attractionId);
         if (found == null) {
             System.out.println("[ThemePark] Lookup ID " + attractionId + " in '" + parkName + "' -> NOT FOUND.");
         } else {
-            System.out.println("[ThemePark] Lookup ID " + attractionId + " in '" + parkName + "' -> FOUND: " + found.getName()
-                    + " (" + found.getAttractionType() + ").");
+            System.out.println("[ThemePark] Lookup ID " + attractionId + " in '" + parkName + "' -> FOUND: "
+                    + found.getName() + " (" + found.getAttractionType() + ").");
         }
         return found;
     }
 
-    /**
-     * Returns a snapshot list of all registered attractions.
-     *
-     * @return list of registered attractions
-     */
-    public List<Attraction> getAllAttractions() {
-        return new ArrayList<Attraction>(attractions.values());
-    }
+    /** Returns a snapshot list of all registered attractions. */
+    public List<Attraction> getAllAttractions() { return new ArrayList<Attraction>(attractions.values()); }
 
-    /**
-     * Reports seats served and cycles run for every registered attraction by iterating
-     * the HashMap key set and looking up each value.
-     *
-     * @return total seats served across all attractions
-     */
+    /** Reports seats served and cycles run for every attraction via keySet().iterator(). */
     public int reportSeatsServedPerAttraction() {
         System.out.println("[ThemePark] === Seats Served Report for '" + parkName + "' ===");
         if (attractions.isEmpty()) {
@@ -126,19 +86,13 @@ public class ThemePark {
         return totalSeats;
     }
 
-    /**
-     * Collects all distinct visitors who have been served across all attractions today using a HashSet.
-     * Relies on Visitor.equals() and Visitor.hashCode() so repeat visitors are counted only once.
-     *
-     * @return HashSet of distinct Visitor objects
-     */
+    /** Collects all distinct visitors served across all attractions via HashSet. */
     public Set<Visitor> getDistinctVisitorsServed() {
         Set<Visitor> uniqueVisitors = new HashSet<Visitor>();
         Iterator<Integer> keyIter = attractions.keySet().iterator();
         while (keyIter.hasNext()) {
             Attraction attr = attractions.get(keyIter.next());
-            List<Visitor> history = attr.getVisitHistorySnapshot();
-            Iterator<Visitor> histIter = history.iterator();
+            Iterator<Visitor> histIter = attr.getVisitHistorySnapshot().iterator();
             while (histIter.hasNext()) {
                 uniqueVisitors.add(histIter.next());
             }
@@ -146,11 +100,7 @@ public class ThemePark {
         return uniqueVisitors;
     }
 
-    /**
-     * Reports the total number of distinct visitors admitted across the whole park today.
-     *
-     * @return count of distinct visitors
-     */
+    /** Reports and returns the total number of distinct visitors admitted across the park. */
     public int reportDistinctVisitorCount() {
         Set<Visitor> distinct = getDistinctVisitorsServed();
         System.out.println("[ThemePark] Distinct visitors served across '" + parkName + "': " + distinct.size() + ".");
@@ -162,53 +112,29 @@ public class ThemePark {
         return distinct.size();
     }
 
-    // =========================================================================
-    // Part 8: Concurrent Execution & Synchronized Shared Tally
-    // =========================================================================
+    // --- Part 8: Concurrent Execution & Synchronized Shared Tally ---
 
-    /**
-     * Resets the shared park-wide concurrent visitor counter before a concurrent run.
-     */
+    /** Resets the shared concurrent visitor counter before a concurrent run. */
     public synchronized void resetConcurrentVisitorsServed() {
         this.concurrentVisitorsServed = 0;
         System.out.println("[ThemePark-Concurrency] Shared park-wide visitor tally reset to 0.");
     }
 
-    /**
-     * Safely adds visitors served during a concurrent attraction cycle to the park-wide tally.
-     * Synchronized to prevent lost updates when multiple threads call this method simultaneously.
-     *
-     * @param count number of visitors served in the completed cycle (> 0)
-     */
+    /** Thread-safe update of visitors served across concurrent attraction cycles. */
     public synchronized void addConcurrentVisitorsServed(int count) {
         if (count <= 0) {
             return;
         }
-        // Explicit read-modify-write inside a synchronized critical section
-        int current = this.concurrentVisitorsServed;
-        this.concurrentVisitorsServed = current + count;
+        this.concurrentVisitorsServed = this.concurrentVisitorsServed + count;
         System.out.println("[ThemePark-Concurrency] [" + Thread.currentThread().getName()
                 + "] Updated park-wide tally by +" + count + " -> Total: " + this.concurrentVisitorsServed);
     }
 
-    /**
-     * Returns the thread-safe park-wide total of visitors served during concurrent execution.
-     *
-     * @return concurrent visitors served total
-     */
-    public synchronized int getConcurrentVisitorsServed() {
-        return concurrentVisitorsServed;
-    }
+    public synchronized int getConcurrentVisitorsServed() { return concurrentVisitorsServed; }
 
     /**
-     * Runs the specified attractions concurrently using a fixed-size thread pool, waits for all
-     * tasks to finish via shutdown() + awaitTermination(), and returns the final park-wide tally.
-     *
-     * @param targets           list of attractions to operate concurrently
-     * @param cyclesPerAttraction number of cycles each attraction task will attempt
-     * @param poolSize          maximum number of worker threads in the fixed thread pool
-     * @return final synchronised count of visitors served concurrently (may be a partial tally if
-     *         execution timed out or was interrupted before all tasks completed)
+     * Runs attractions concurrently on a fixed thread pool and waits via shutdown() + awaitTermination().
+     * Returns the final synchronised count (partial tally if timed out or interrupted).
      */
     public int runAttractionsConcurrently(List<Attraction> targets, int cyclesPerAttraction, int poolSize) {
         Objects.requireNonNull(targets, "Target attraction list cannot be null.");
@@ -229,7 +155,6 @@ public class ThemePark {
             }
         }
 
-        // Stop accepting new tasks, then wait until every submitted task completes
         pool.shutdown();
         boolean allCompleted = false;
         try {

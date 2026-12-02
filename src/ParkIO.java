@@ -13,26 +13,12 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Handles saving and restoring ThemePark state to and from a tagged text file.
- * Keeps all java.io details separated from domain model classes.
- *
- * File format (dependency-ordered, one record per line, comma-separated):
- *   PARK,parkName
- *   STAFF,id,name,age,jobTitle,safetyCertified
- *   VISITOR,id,name,age,ticketType,heightCm
- *   RIDE,id,name,maxCapacity,operatorId,cyclesRun,minHeightCm,closedForInspection,inspectionReport,waitingIds,historyIds
- *   SHOW,id,name,maxCapacity,operatorId,cyclesRun,showTheme,durationMinutes,waitingIds,historyIds
- * Visitor ID lists inside waitingIds and historyIds use ';' as a secondary delimiter.
+ * Saves and restores ThemePark state to/from a tagged UTF-8 CSV file.
+ * Record order: PARK -> STAFF -> VISITOR -> RIDE/SHOW (using ';' for ID lists).
  */
 public class ParkIO {
 
-    /**
-     * Checks whether a given File exists, is a regular file, and can be read.
-     * Prints clear diagnostic details explaining any failure.
-     *
-     * @param file target File handle to inspect
-     * @return true if the file exists and is readable
-     */
+    /** Checks whether a File exists, is a regular file, and is readable. */
     public static boolean isFileReadable(File file) {
         if (file == null) {
             System.out.println("[ParkIO] File check failed: File reference is null.");
@@ -53,29 +39,18 @@ public class ParkIO {
         return true;
     }
 
-    /**
-     * Saves the complete state of a ThemePark (park metadata, unique staff operators,
-     * unique visitors, rides, and shows with their waiting lines and visit histories)
-     * to the given File using BufferedWriter in a try-with-resources block.
-     *
-     * @param park the ThemePark to persist
-     * @param file destination file
-     * @return true if backup succeeded, false if an I/O error occurred
-     */
+    /** Saves complete ThemePark state to CSV using BufferedWriter in try-with-resources. */
     public static boolean savePark(ThemePark park, File file) {
         Objects.requireNonNull(park, "ThemePark to save cannot be null.");
         Objects.requireNonNull(file, "Destination File cannot be null.");
-
         File parent = file.getParentFile();
         if (parent != null && !parent.exists()) {
             parent.mkdirs();
         }
 
-        // Collect unique Staff and Visitor entities once so attractions reference them by ID
         Map<Integer, Staff> uniqueStaff = new HashMap<Integer, Staff>();
         Map<Integer, Visitor> uniqueVisitors = new HashMap<Integer, Visitor>();
         List<Attraction> allAttractions = park.getAllAttractions();
-
         for (int i = 0; i < allAttractions.size(); i++) {
             Attraction attr = allAttractions.get(i);
             if (attr.getOperator() != null) {
@@ -86,11 +61,9 @@ public class ParkIO {
         }
 
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(file, StandardCharsets.UTF_8))) {
-            // 1. Park line
             writer.write("PARK," + cleanText(park.getParkName()));
             writer.newLine();
 
-            // 2. Staff lines (must precede attractions that reference operatorId)
             Iterator<Integer> staffIter = uniqueStaff.keySet().iterator();
             while (staffIter.hasNext()) {
                 Staff s = uniqueStaff.get(staffIter.next());
@@ -99,7 +72,6 @@ public class ParkIO {
                 writer.newLine();
             }
 
-            // 3. Visitor lines (must precede attractions that reference visitor IDs)
             Iterator<Integer> visitorIter = uniqueVisitors.keySet().iterator();
             while (visitorIter.hasNext()) {
                 Visitor v = uniqueVisitors.get(visitorIter.next());
@@ -108,13 +80,11 @@ public class ParkIO {
                 writer.newLine();
             }
 
-            // 4. Attraction lines (Ride and Show)
             for (int i = 0; i < allAttractions.size(); i++) {
                 Attraction attr = allAttractions.get(i);
                 int opId = (attr.getOperator() == null) ? -1 : attr.getOperator().getId();
                 String waitingIds = joinVisitorIds(attr.getWaitingLineSnapshot());
                 String historyIds = joinVisitorIds(attr.getVisitHistorySnapshot());
-
                 if (attr instanceof Ride) {
                     Ride r = (Ride) attr;
                     writer.write("RIDE," + r.getId() + "," + cleanText(r.getName()) + ","
@@ -132,8 +102,7 @@ public class ParkIO {
                 }
             }
         } catch (IOException e) {
-            System.out.println("[ParkIO] ERROR saving park to '" + file.getAbsolutePath()
-                    + "': " + e.getMessage());
+            System.out.println("[ParkIO] ERROR saving park to '" + file.getAbsolutePath() + "': " + e.getMessage());
             return false;
         }
 
@@ -144,20 +113,12 @@ public class ParkIO {
         return true;
     }
 
-    /**
-     * Restores a ThemePark from a backup file using BufferedReader inside try-with-resources.
-     * Handles missing/unreadable files gracefully without crashing, and skips malformed lines
-     * with detailed warnings so remaining valid records are still restored.
-     *
-     * @param file source backup file
-     * @return restored ThemePark instance, or null if the file could not be opened/read
-     */
+    /** Restores a ThemePark from CSV, skipping malformed lines without aborting valid data. */
     public static ThemePark loadPark(File file) {
         if (!isFileReadable(file)) {
             System.out.println("[ParkIO] Restore aborted gracefully due to inaccessible file.");
             return null;
         }
-
         ThemePark restoredPark = null;
         Map<Integer, Staff> staffMap = new HashMap<Integer, Staff>();
         Map<Integer, Visitor> visitorMap = new HashMap<Integer, Visitor>();
@@ -167,88 +128,55 @@ public class ParkIO {
         try (BufferedReader reader = new BufferedReader(new FileReader(file, StandardCharsets.UTF_8))) {
             String line;
             int lineNumber = 0;
-
             while ((line = reader.readLine()) != null) {
                 lineNumber++;
                 if (line.trim().isEmpty() || line.trim().startsWith("#")) {
                     continue;
                 }
-
                 try {
-                    // Use split(",", -1) so empty trailing waiting/history ID fields are preserved
-                    String[] fields = line.split(",", -1);
+                    String[] fields = line.split(",", -1); // keep trailing empty fields
                     String tag = fields[0].trim();
-
                     if ("PARK".equals(tag)) {
-                        if (fields.length != 2) {
-                            throw new IllegalArgumentException("PARK line expects 2 fields, found " + fields.length);
-                        }
+                        requireFieldCount(fields, 2, tag);
                         restoredPark = new ThemePark(fields[1].trim());
                     } else if ("STAFF".equals(tag)) {
-                        if (fields.length != 6) {
-                            throw new IllegalArgumentException("STAFF line expects 6 fields, found " + fields.length);
-                        }
+                        requireFieldCount(fields, 6, tag);
                         int id = Integer.parseInt(fields[1].trim());
-                        String name = fields[2].trim();
-                        int age = Integer.parseInt(fields[3].trim());
-                        String jobTitle = fields[4].trim();
-                        boolean certified = Boolean.parseBoolean(fields[5].trim());
-                        staffMap.put(id, new Staff(id, name, age, jobTitle, certified));
+                        staffMap.put(id, new Staff(id, fields[2].trim(), Integer.parseInt(fields[3].trim()),
+                                fields[4].trim(), parseStrictBoolean(fields[5], "safetyCertified")));
                     } else if ("VISITOR".equals(tag)) {
-                        if (fields.length != 6) {
-                            throw new IllegalArgumentException("VISITOR line expects 6 fields, found " + fields.length);
-                        }
+                        requireFieldCount(fields, 6, tag);
                         int id = Integer.parseInt(fields[1].trim());
-                        String name = fields[2].trim();
-                        int age = Integer.parseInt(fields[3].trim());
-                        String ticket = fields[4].trim();
-                        int heightCm = Integer.parseInt(fields[5].trim());
-                        visitorMap.put(id, new Visitor(id, name, age, ticket, heightCm));
+                        visitorMap.put(id, new Visitor(id, fields[2].trim(), Integer.parseInt(fields[3].trim()),
+                                fields[4].trim(), Integer.parseInt(fields[5].trim())));
                     } else if ("RIDE".equals(tag)) {
-                        if (fields.length != 11) {
-                            throw new IllegalArgumentException("RIDE line expects 11 fields, found " + fields.length);
-                        }
+                        requireFieldCount(fields, 11, tag);
                         if (restoredPark == null) {
                             restoredPark = new ThemePark("Restored Theme Park");
                         }
-                        int id = Integer.parseInt(fields[1].trim());
-                        String name = fields[2].trim();
-                        int maxCap = Integer.parseInt(fields[3].trim());
-                        int opId = Integer.parseInt(fields[4].trim());
-                        int cyclesRun = Integer.parseInt(fields[5].trim());
-                        int minHeight = Integer.parseInt(fields[6].trim());
-                        boolean closed = Boolean.parseBoolean(fields[7].trim());
-                        String report = fields[8].trim();
-
-                        Staff op = resolveStaff(opId, staffMap, lineNumber);
-                        Ride ride = new Ride(id, name, maxCap, op, minHeight);
-                        List<Visitor> waiting = resolveVisitorList(fields[9], visitorMap, lineNumber, "waiting line");
-                        List<Visitor> history = resolveVisitorList(fields[10], visitorMap, lineNumber, "visit history");
-                        ride.restoreSnapshot(cyclesRun, waiting, history);
-                        ride.restoreInspectionState(closed, report);
+                        Ride ride = new Ride(Integer.parseInt(fields[1].trim()), fields[2].trim(),
+                                Integer.parseInt(fields[3].trim()),
+                                resolveStaff(Integer.parseInt(fields[4].trim()), staffMap, lineNumber),
+                                Integer.parseInt(fields[6].trim()));
+                        ride.restoreSnapshot(Integer.parseInt(fields[5].trim()),
+                                resolveVisitorList(fields[9], visitorMap, lineNumber, "waiting line"),
+                                resolveVisitorList(fields[10], visitorMap, lineNumber, "visit history"));
+                        ride.restoreInspectionState(parseStrictBoolean(fields[7], "closedForInspection"), fields[8].trim());
                         if (restoredPark.registerAttraction(ride)) {
                             loadedAttractions++;
                         }
                     } else if ("SHOW".equals(tag)) {
-                        if (fields.length != 10) {
-                            throw new IllegalArgumentException("SHOW line expects 10 fields, found " + fields.length);
-                        }
+                        requireFieldCount(fields, 10, tag);
                         if (restoredPark == null) {
                             restoredPark = new ThemePark("Restored Theme Park");
                         }
-                        int id = Integer.parseInt(fields[1].trim());
-                        String name = fields[2].trim();
-                        int maxCap = Integer.parseInt(fields[3].trim());
-                        int opId = Integer.parseInt(fields[4].trim());
-                        int cyclesRun = Integer.parseInt(fields[5].trim());
-                        String theme = fields[6].trim();
-                        int duration = Integer.parseInt(fields[7].trim());
-
-                        Staff op = resolveStaff(opId, staffMap, lineNumber);
-                        Show show = new Show(id, name, maxCap, op, theme, duration);
-                        List<Visitor> waiting = resolveVisitorList(fields[8], visitorMap, lineNumber, "waiting line");
-                        List<Visitor> history = resolveVisitorList(fields[9], visitorMap, lineNumber, "visit history");
-                        show.restoreSnapshot(cyclesRun, waiting, history);
+                        Show show = new Show(Integer.parseInt(fields[1].trim()), fields[2].trim(),
+                                Integer.parseInt(fields[3].trim()),
+                                resolveStaff(Integer.parseInt(fields[4].trim()), staffMap, lineNumber),
+                                fields[6].trim(), Integer.parseInt(fields[7].trim()));
+                        show.restoreSnapshot(Integer.parseInt(fields[5].trim()),
+                                resolveVisitorList(fields[8], visitorMap, lineNumber, "waiting line"),
+                                resolveVisitorList(fields[9], visitorMap, lineNumber, "visit history"));
                         if (restoredPark.registerAttraction(show)) {
                             loadedAttractions++;
                         }
@@ -271,21 +199,34 @@ public class ParkIO {
                     + ", Malformed lines skipped=" + skippedLines + ".");
             return restoredPark;
         } catch (IOException e) {
-            System.out.println("[ParkIO] ERROR reading backup file '" + file.getAbsolutePath()
-                    + "': " + e.getMessage());
+            System.out.println("[ParkIO] ERROR reading backup file '" + file.getAbsolutePath() + "': " + e.getMessage());
             return null;
         }
     }
 
-    /** Inserts all visitors from a snapshot list into a map keyed by visitor ID. */
-    private static void collectVisitorsIntoMap(List<Visitor> list, Map<Integer, Visitor> map) {
-        for (int i = 0; i < list.size(); i++) {
-            Visitor v = list.get(i);
-            map.put(v.getId(), v);
+    private static void requireFieldCount(String[] fields, int expected, String tag) {
+        if (fields.length != expected) {
+            throw new IllegalArgumentException(tag + " line expects " + expected + " fields, found " + fields.length);
         }
     }
 
-    /** Serialises a list of Visitor objects as semicolon-delimited IDs. */
+    private static boolean parseStrictBoolean(String raw, String fieldLabel) {
+        String trimmed = raw.trim();
+        if ("true".equalsIgnoreCase(trimmed)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(trimmed)) {
+            return false;
+        }
+        throw new IllegalArgumentException(fieldLabel + " expects true/false, got: " + trimmed);
+    }
+
+    private static void collectVisitorsIntoMap(List<Visitor> list, Map<Integer, Visitor> map) {
+        for (int i = 0; i < list.size(); i++) {
+            map.put(list.get(i).getId(), list.get(i));
+        }
+    }
+
     private static String joinVisitorIds(List<Visitor> list) {
         if (list.isEmpty()) {
             return "";
@@ -300,7 +241,6 @@ public class ParkIO {
         return sb.toString();
     }
 
-    /** Resolves an operator ID from the loaded Staff map, logging if missing. */
     private static Staff resolveStaff(int opId, Map<Integer, Staff> staffMap, int lineNumber) {
         if (opId == -1) {
             return null;
@@ -313,7 +253,6 @@ public class ParkIO {
         return found;
     }
 
-    /** Resolves a semicolon-separated string of visitor IDs into Visitor references. */
     private static List<Visitor> resolveVisitorList(String idListField, Map<Integer, Visitor> visitorMap,
                                                     int lineNumber, String listKind) {
         List<Visitor> result = new ArrayList<Visitor>();
@@ -338,11 +277,7 @@ public class ParkIO {
         return result;
     }
 
-    /** Strips CSV delimiters from free-form text fields before writing. */
     private static String cleanText(String text) {
-        if (text == null) {
-            return "";
-        }
-        return text.replace(",", " ").replace(";", " ").trim();
+        return (text == null) ? "" : text.replace(",", " ").replace(";", " ").trim();
     }
 }
