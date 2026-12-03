@@ -1,5 +1,6 @@
 *.class
-data/*.csv
+data/park_backup.csv
+data/corrupt_backup.csv
 .DS_Store
 .vscode/
 .idea/

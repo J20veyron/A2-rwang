@@ -1,0 +1,9 @@
+PARK,Starlight Theme Park
+STAFF,1001,Liam Carter,29,Senior Ride Operator,true
+STAFF,1002,Maya Lin,24,Stage Manager,true
+VISITOR,2001,Alice Green,28,VIP,168
+VISITOR,2002,Noah Brown,12,Child,115
+VISITOR,2003,Sophia Wang,35,Standard,165
+RIDE,101,Thunder Vortex,3,1001,1,130,false,PASSED by Liam Carter (Morning safety check),2003,2001
+RIDE,102,Splash Rapids,4,1001,0,110,false,Not yet inspected,2002,
+SHOW,201,Pirate Lagoon Live,10,1002,1,Action Stunt Show,35,,2001;2002
