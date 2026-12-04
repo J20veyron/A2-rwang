@@ -93,7 +93,7 @@ public class ParkConsole {
         if (id <= 0) {
             throw new IllegalArgumentException("Attraction ID must be positive, got: " + id);
         }
-        if (park.getAttractionById(id) != null) {
+        if (park.hasAttraction(id)) {
             System.out.println("[Console] Attraction ID " + id + " already exists.");
             return;
         }
@@ -117,6 +117,15 @@ public class ParkConsole {
             return;
         }
         int id = readInt(scanner, "Visitor ID (positive integer): ");
+        if (id <= 0) {
+            throw new IllegalArgumentException("Visitor ID must be positive, got: " + id);
+        }
+        Visitor existing = findVisitorById(park, id);
+        if (existing != null) {
+            System.out.println("[Console] Reusing existing visitor ID " + id + ": " + existing.getName() + ".");
+            attr.joinWaitingLine(existing);
+            return;
+        }
         String name = readText(scanner, "Visitor name: ");
         int age = readInt(scanner, "Visitor age (1-120): ");
         String ticket = readText(scanner, "Ticket type (e.g. Standard/VIP/Child/Express): ");
@@ -175,6 +184,31 @@ public class ParkConsole {
             Staff op = all.get(i).getOperator();
             if (op != null && op.getId() == staffId) {
                 return op;
+            }
+        }
+        return null;
+    }
+
+    private static Visitor findVisitorById(ThemePark park, int visitorId) {
+        List<Attraction> all = park.getAllAttractions();
+        for (int i = 0; i < all.size(); i++) {
+            Attraction attr = all.get(i);
+            Visitor found = findVisitorInList(attr.getWaitingLineSnapshot(), visitorId);
+            if (found != null) {
+                return found;
+            }
+            found = findVisitorInList(attr.getVisitHistorySnapshot(), visitorId);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private static Visitor findVisitorInList(List<Visitor> visitors, int visitorId) {
+        for (int i = 0; i < visitors.size(); i++) {
+            if (visitors.get(i).getId() == visitorId) {
+                return visitors.get(i);
             }
         }
         return null;

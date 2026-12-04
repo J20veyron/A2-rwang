@@ -32,6 +32,9 @@ public class ThemePark {
 
     public int getAttractionCount() { return attractions.size(); }
 
+    /** Checks silently whether an attraction ID is already registered. */
+    public boolean hasAttraction(int attractionId) { return attractions.containsKey(attractionId); }
+
     /** Registers an attraction keyed by unique ID in the park's HashMap. */
     public boolean registerAttraction(Attraction attraction) {
         if (attraction == null) {
