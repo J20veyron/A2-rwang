@@ -33,10 +33,10 @@ public class AssignmentTwo {
         System.out.println("Select launch mode:");
         System.out.println("  1. Run full automated demonstration (Parts 1-8) [Default - press Enter]");
         System.out.println("  2. Launch interactive Theme Park console (preset CSV + add/save)");
-        System.out.println("  0. Exit");
+        System.out.println("  3. Exit");
 
         while (true) {
-            System.out.print("Enter mode (1/2/0): ");
+            System.out.print("Enter mode (1-3): ");
             if (!scanner.hasNextLine()) {
                 runFullDemonstration();
                 return;
@@ -48,11 +48,11 @@ public class AssignmentTwo {
             } else if ("2".equals(mode)) {
                 ParkConsole.run(defaultData, scanner);
                 return;
-            } else if ("0".equals(mode)) {
+            } else if ("3".equals(mode)) {
                 System.out.println("Exiting Theme Park Management System.");
                 return;
             } else {
-                System.out.println("Invalid selection. Please enter 1, 2, or 0.");
+                System.out.println("Invalid selection. Please enter 1, 2, or 3.");
             }
         }
     }

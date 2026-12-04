@@ -40,10 +40,10 @@ public class ParkConsole {
                     inspectRidePrompt(park, scanner);
                 } else if ("6".equals(choice)) {
                     ParkIO.savePark(park, dataFile);
-                } else if ("0".equals(choice)) {
+                } else if ("7".equals(choice)) {
                     running = false;
                 } else {
-                    System.out.println("[Console] Invalid choice: '" + choice + "'. Please enter 0-6.");
+                    System.out.println("[Console] Invalid choice: '" + choice + "'. Please enter 1-7.");
                 }
             } catch (RuntimeException e) {
                 System.out.println("[Console ERROR] Invalid input: " + e.getMessage());
@@ -73,7 +73,7 @@ public class ParkConsole {
         System.out.println("  4. Run one cycle on an attraction");
         System.out.println("  5. Perform safety inspection on a Ride");
         System.out.println("  6. Save park state to CSV");
-        System.out.println("  0. Exit");
+        System.out.println("  7. Exit");
         System.out.print("Select option: ");
     }
 
