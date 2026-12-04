@@ -30,24 +30,27 @@ public class AssignmentTwo {
         System.out.println("==========================================================================");
         System.out.println("  PROG2004 Assessment 2 - Theme Park Attraction & Visitor Management System ");
         System.out.println("==========================================================================");
-        System.out.println("Select launch mode:");
-        System.out.println("  1. Run full automated demonstration (Parts 1-8) [Default - press Enter]");
-        System.out.println("  2. Launch interactive Theme Park console (preset CSV + add/save)");
-        System.out.println("  3. Exit");
 
+        boolean hasExecuted = false;
         while (true) {
+            System.out.println("\nSelect launch mode:");
+            System.out.println("  1. Run full automated demonstration (Parts 1-8) [Default - press Enter]");
+            System.out.println("  2. Launch interactive Theme Park console (preset CSV + add/save)");
+            System.out.println("  3. Exit");
             System.out.print("Enter mode (1-3): ");
             if (!scanner.hasNextLine()) {
-                runFullDemonstration();
+                if (!hasExecuted) {
+                    runFullDemonstration();
+                }
                 return;
             }
             String mode = scanner.nextLine().trim();
             if (mode.isEmpty() || "1".equals(mode)) {
                 runFullDemonstration();
-                return;
+                hasExecuted = true;
             } else if ("2".equals(mode)) {
                 ParkConsole.run(defaultData, scanner);
-                return;
+                hasExecuted = true;
             } else if ("3".equals(mode)) {
                 System.out.println("Exiting Theme Park Management System.");
                 return;
