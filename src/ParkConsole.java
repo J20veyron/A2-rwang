@@ -11,8 +11,12 @@ public class ParkConsole {
 
     /** Starts the interactive park management session backed by the given CSV file. */
     public static void run(File dataFile) {
+        run(dataFile, new Scanner(System.in, StandardCharsets.UTF_8));
+    }
+
+    /** Starts the interactive park management session using an existing console Scanner. */
+    public static void run(File dataFile, Scanner scanner) {
         ThemePark park = loadOrCreateDefault(dataFile);
-        Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8);
         System.out.println("\n=== Interactive Theme Park Console (" + park.getParkName() + ") ===");
         System.out.println("Data file: " + dataFile.getPath());
 

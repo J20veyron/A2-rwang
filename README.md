@@ -12,16 +12,17 @@ Java backbone for a single-day theme park attraction and visitor management syst
 - **Part 6 — Park Management**: `ThemePark.java` (`HashMap<Integer, Attraction>` for single-step ID lookup, `HashSet<Visitor>` for distinct visitor counting)
 - **Part 7 — Backup & Restore**: `ParkIO.java` (tagged CSV format using `BufferedWriter`/`BufferedReader` with `try-with-resources`, graceful missing-file handling, and per-line malformed-record recovery)
 - **Part 8 — Concurrency**: `AttractionCycleTask.java` (`Runnable`), fixed thread pool (`Executors.newFixedThreadPool`), `awaitTermination()`, and `synchronized` shared park-wide counter in `ThemePark.java`
-- **Driver & Interactive Mode**: `AssignmentTwo.java` (demonstrates Parts 1–8 independently by default), `ParkConsole.java` + `data/preset_park.csv` (interactive console mode with pre-populated CSV data, runtime additions, and save-back)
+- **Driver & Interactive Mode**: `AssignmentTwo.java` (startup mode selector for Parts 1–8 demo or interactive console), `ParkConsole.java` + `data/preset_park.csv` (interactive console mode with pre-populated CSV data, runtime additions, and save-back)
 
 ## Build & Run
 
 ```bash
 javac -encoding UTF-8 src/*.java
-# Run full automated demonstration (Parts 1–8)
-java -Dfile.encoding=UTF-8 -cp src AssignmentTwo
-# Run interactive console mode with pre-populated CSV data
-java -Dfile.encoding=UTF-8 -cp src AssignmentTwo --interactive
+# Launch with startup mode selector (1 = Parts 1-8 Demo, 2 = Interactive Console)
+java -cp src AssignmentTwo
+# Direct shortcuts
+java -cp src AssignmentTwo --demo
+java -cp src AssignmentTwo --interactive
 ```
 
 ## GenAI Declaration

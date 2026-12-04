@@ -6,20 +6,59 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Scanner;
 
 /**
  * Main driver class for PROG2004 Assessment 2 - Theme Park Attraction and Visitor Management System.
- * Runs Parts 1-8 automatically by default, or launches interactive preset-CSV mode with --interactive.
+ * Prompts for mode selection (automated Parts 1-8 demo or interactive preset-CSV console), or accepts
+ * direct --demo / --interactive command-line arguments.
  */
 public class AssignmentTwo {
 
     public static void main(String[] args) {
-        if (args.length > 0 && "--interactive".equalsIgnoreCase(args[0])) {
-            File dataFile = (args.length > 1) ? new File(args[1]) : new File("data" + File.separator + "preset_park.csv");
-            ParkConsole.run(dataFile);
+        File defaultData = new File("data" + File.separator + "preset_park.csv");
+        if (args.length > 0 && "--demo".equalsIgnoreCase(args[0])) {
+            runFullDemonstration();
             return;
         }
+        if (args.length > 0 && "--interactive".equalsIgnoreCase(args[0])) {
+            ParkConsole.run((args.length > 1) ? new File(args[1]) : defaultData);
+            return;
+        }
+
+        Scanner scanner = new Scanner(System.in, StandardCharsets.UTF_8);
         System.out.println("==========================================================================");
+        System.out.println("  PROG2004 Assessment 2 - Theme Park Attraction & Visitor Management System ");
+        System.out.println("==========================================================================");
+        System.out.println("Select launch mode:");
+        System.out.println("  1. Run full automated demonstration (Parts 1-8) [Default - press Enter]");
+        System.out.println("  2. Launch interactive Theme Park console (preset CSV + add/save)");
+        System.out.println("  0. Exit");
+
+        while (true) {
+            System.out.print("Enter mode (1/2/0): ");
+            if (!scanner.hasNextLine()) {
+                runFullDemonstration();
+                return;
+            }
+            String mode = scanner.nextLine().trim();
+            if (mode.isEmpty() || "1".equals(mode)) {
+                runFullDemonstration();
+                return;
+            } else if ("2".equals(mode)) {
+                ParkConsole.run(defaultData, scanner);
+                return;
+            } else if ("0".equals(mode)) {
+                System.out.println("Exiting Theme Park Management System.");
+                return;
+            } else {
+                System.out.println("Invalid selection. Please enter 1, 2, or 0.");
+            }
+        }
+    }
+
+    private static void runFullDemonstration() {
+        System.out.println("\n==========================================================================");
         System.out.println("  PROG2004 Assessment 2 - Theme Park Attraction & Visitor Management System ");
         System.out.println("==========================================================================");
         demonstratePart1People();
