@@ -16,7 +16,7 @@ import java.util.Scanner;
 public class AssignmentTwo {
 
     public static void main(String[] args) {
-        File defaultData = new File("data" + File.separator + "preset_park.csv");
+        File defaultData = resolveDataFile("preset_park.csv");
         if (args.length > 0 && "--demo".equalsIgnoreCase(args[0])) {
             runFullDemonstration();
             return;
@@ -326,7 +326,7 @@ public class AssignmentTwo {
         originalPark.registerAttraction(dropTower);
         originalPark.registerAttraction(waterShow);
 
-        File backupFile = new File("data" + File.separator + "park_backup.csv");
+        File backupFile = resolveDataFile("park_backup.csv");
         System.out.println("--- 7a. Saving Original Park to File ---");
         ParkIO.savePark(originalPark, backupFile);
 
@@ -347,11 +347,11 @@ public class AssignmentTwo {
         }
 
         System.out.println("\n--- 7c. Testing Missing Backup File (Graceful Failure) ---");
-        ThemePark missingResult = ParkIO.loadPark(new File("data" + File.separator + "does_not_exist.csv"));
+        ThemePark missingResult = ParkIO.loadPark(resolveDataFile("does_not_exist.csv"));
         System.out.println("  Missing file load returned: " + missingResult + " (program continues safely!)");
 
         System.out.println("\n--- 7d. Testing Corrupted Backup File (Skip Bad Lines, Preserve Valid Data) ---");
-        File corruptFile = new File("data" + File.separator + "corrupt_backup.csv");
+        File corruptFile = resolveDataFile("corrupt_backup.csv");
         writeDeliberatelyCorruptFile(corruptFile);
         ThemePark recoveredPark = ParkIO.loadPark(corruptFile);
         if (recoveredPark != null) {
@@ -425,6 +425,23 @@ public class AssignmentTwo {
         for (int i = 0; i < visitors.size(); i++) {
             System.out.println("  " + visitors.get(i));
         }
+    }
+
+    /** Resolves data/ files regardless of whether launched from project root, src/, or workspace root. */
+    private static File resolveDataFile(String fileName) {
+        String[] baseDirs = {
+            "data",
+            ".." + File.separator + "data",
+            "A2-rwang" + File.separator + "data",
+            "A2" + File.separator + "A2-rwang" + File.separator + "data"
+        };
+        for (int i = 0; i < baseDirs.length; i++) {
+            File dir = new File(baseDirs[i]);
+            if (dir.isDirectory()) {
+                return new File(dir, fileName);
+            }
+        }
+        return new File("data" + File.separator + fileName);
     }
 
     private static void printSectionHeader(String title) {

@@ -60,8 +60,11 @@ public class ParkConsole {
             }
         }
         ThemePark fallback = new ThemePark("Starlight Theme Park");
-        Staff defaultOp = new Staff(1001, "Liam Carter", 29, "Senior Ride Operator", true);
-        fallback.registerAttraction(new Ride(101, "Thunder Vortex", 3, defaultOp, 130));
+        Staff rideOp = new Staff(1001, "Liam Carter", 29, "Senior Ride Operator", true);
+        Staff showOp = new Staff(1002, "Maya Lin", 24, "Stage Manager", true);
+        fallback.registerAttraction(new Ride(101, "Thunder Vortex", 3, rideOp, 130));
+        fallback.registerAttraction(new Ride(102, "Splash Rapids", 4, rideOp, 110));
+        fallback.registerAttraction(new Show(201, "Pirate Lagoon Live", 10, showOp, "Action Stunt Show", 35));
         return fallback;
     }
 
@@ -169,6 +172,7 @@ public class ParkConsole {
             return null;
         }
         if ("existing".equals(mode)) {
+            printAvailableStaff(park);
             int staffId = readInt(scanner, "Existing Staff ID: ");
             Staff existing = findStaffById(park, staffId);
             if (existing == null) {
@@ -180,6 +184,38 @@ public class ParkConsole {
             return readStaff(scanner);
         }
         throw new IllegalArgumentException("Expected none, existing, or new; got: " + mode);
+    }
+
+    private static void printAvailableStaff(ThemePark park) {
+        List<Attraction> all = park.getAllAttractions();
+        List<Staff> seen = new java.util.ArrayList<Staff>();
+        for (int i = 0; i < all.size(); i++) {
+            Staff op = all.get(i).getOperator();
+            if (op != null && !containsStaffId(seen, op.getId())) {
+                seen.add(op);
+            }
+        }
+        if (seen.isEmpty()) {
+            System.out.println("Available staff: (none assigned yet)");
+            return;
+        }
+        StringBuilder sb = new StringBuilder("Available staff: ");
+        for (int i = 0; i < seen.size(); i++) {
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(seen.get(i).getId()).append(" (").append(seen.get(i).getName()).append(")");
+        }
+        System.out.println(sb.toString());
+    }
+
+    private static boolean containsStaffId(List<Staff> staffList, int staffId) {
+        for (int i = 0; i < staffList.size(); i++) {
+            if (staffList.get(i).getId() == staffId) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Staff findStaffById(ThemePark park, int staffId) {
